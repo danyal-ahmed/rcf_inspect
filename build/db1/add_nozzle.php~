@@ -1,0 +1,68 @@
+<?php
+	session_start();
+    $db = "(DESCRIPTION=(ADDRESS_LIST = (ADDRESS = (PROTOCOL = TCP)(HOST = 172.16.4.197)(PORT = 1521)))(CONNECT_DATA=(SID=ORA11G)))" ;
+
+
+if($conn = oci_connect('Inspection', 'DBadmin54321', $db))
+{
+        //echo "Successfully connected to Oracle<br>";
+}else{
+	$err = OCIError();
+	echo "Connection failed" . $err[text];
+}
+
+    $name=$_POST['nozzle_name'];
+    $nozzle_number=$_POST['nozzle_number'];
+    $opening_balance=$_POST['opening_balance'];
+    $product_id=$_POST['nozzle_product'];
+    $nozzle_unit=$_POST['nozzle_unit'];
+    $current_volume=$_POST['current_reading'];
+    $max_quantity=$_POST['max_quantity'];
+    $tank_id = $_SESSION['tankId'];
+
+$sql_id = oci_parse($conn, "select max(id) from nozzles");
+oci_execute($sql_id);
+$row_id=oci_fetch_row($sql_id);
+$id=$row_id[0]+1;
+
+$sql_id1 = oci_parse($conn, "select max(id) from nozzlesreadings");
+oci_execute($sql_id1);
+$row_id1=oci_fetch_row($sql_id1);
+$id1=$row_id1[0]+1;
+	
+	$sql1 = oci_parse($conn, "select id from nozzles where name='$name' and tank_id=$tank_id and is_deleted=0");
+        $res1 = oci_execute($sql1);
+	$row1=oci_fetch_row($sql1);
+	
+	if($row1[0]==0){
+		$sql = oci_parse($conn, "INSERT INTO nozzles (id,name,nozzle_number,tank_id,unit,opening_balance,max_quantity,product_id,creation_date,is_deleted) VALUES 
+		(:id,:name,:nozzle_number,:tank_id,:nozzle_unit,:opening_balance,:max_quantity,:product_id,CURRENT_DATE,0)");
+		oci_bind_by_name($sql, ':id', $id);
+		oci_bind_by_name($sql, ':name', $name);
+		oci_bind_by_name($sql, ':nozzle_number', $nozzle_number);
+		oci_bind_by_name($sql, ':opening_balance', $opening_balance);
+		oci_bind_by_name($sql, ':product_id', $product_id);
+		oci_bind_by_name($sql, ':nozzle_unit', $nozzle_unit);		
+		oci_bind_by_name($sql, ':max_quantity', $max_quantity);
+		oci_bind_by_name($sql, ':tank_id', $tank_id);
+		$res = oci_execute($sql);
+		
+		$sql1 = oci_parse($conn, "select id from (select id from nozzles order by id desc) where ROWNUM=1");
+		$res1 = oci_execute($sql1);
+		$row1 = oci_fetch_row($sql1);
+		$nozzle_id = $row1[0];
+		
+		$sql2 = oci_parse($conn, "INSERT INTO nozzlesreadings (id,nozzle_id,nozzle_reading,creation_date) VALUES 
+		(:id1,:nozzle_id,:current_volume,CURRENT_DATE)");
+		oci_bind_by_name($sql, ':id1', $id1);
+		oci_bind_by_name($sql2, ':nozzle_id', $nozzle_id);
+		oci_bind_by_name($sql2, ':current_volume', $current_volume);		
+		$res2 = oci_execute($sql2);
+
+		echo "Success";
+	}
+	else{
+        echo "Failed";
+    }
+
+?>

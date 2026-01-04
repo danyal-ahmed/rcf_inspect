@@ -1,0 +1,1 @@
+select name, id from products where id IN(select distinct product_id from calculation WHERE inspection_id IN(select distinct inspection_id from inspections where is_deleted=0  and inspection_date between '01-Jul-2018' and '31-Jul-2018')) order by id

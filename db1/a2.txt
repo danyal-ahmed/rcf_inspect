@@ -1,0 +1,5 @@
+select st.name,st.outlet_code,div.name,sale.name,usr.full_name,insp.inspection_date,insp.inspectiontime,st.station_type,st.outlet_category
+	FROM inspections insp, stations st, divisions div, sales_areas sale, users usr, salesarea_station sale_st
+	WHERE insp.stationid = st.id AND sale_st.station_id = st.id AND sale.id = sale_st.salesarea_id
+	    AND sale.division_id = div.id AND usr.id = insp.inspectedby AND insp.inspection_id = 42692
+		AND sale_st.is_deleted = 0  and div.id = 1  and sale.id = 1 

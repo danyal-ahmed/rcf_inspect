@@ -1,0 +1,377 @@
+<?php
+ob_end_clean();
+session_start();
+
+	
+require_once '../vendor/autoload.php';
+use PhpOffice\PhpSpreadsheet;
+$spreadsheet = new PhpOffice\PhpSpreadsheet\Spreadsheet();
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+
+
+if(isset($_POST['setSession'])){
+	if($_POST['setSession'] == "yes"){
+		$_SESSION['username_option1'] = $_POST['username_option1'];
+		$_SESSION['station_option1'] = $_POST['station_option1'];
+		$_SESSION['retail_code_option1'] = $_POST['retail_code_option1'];
+		$_SESSION['division_option1'] = $_POST['division_option1'];
+		$_SESSION['sales_area_option1'] = $_POST['sales_area_option1'];
+		$_SESSION['fromDate'] = $_POST['fromDate'];
+		$_SESSION['toDate'] = $_POST['toDate'];
+		
+	}	
+}
+else
+{
+	
+	///////////////////// Styling ///////////////////////
+
+	$heading = array(
+		'font'  => array(
+			'bold'  => true,
+			//'color' => array('rgb' => 'FF0000'),
+			'size'  => 10,
+			'name'  => 'Arial'
+		),
+	  );
+
+	$styleArray = array(
+		'font'  => array(
+			'bold'  => true
+		)
+	  );
+	  
+	$styleArray1 = array(
+		'font'  => array(
+			'bold'  => true,
+			'color' => array('rgb' => 'FFFFFF')
+		)
+	  );  
+	   
+	$bgColor = array(
+		'fill' => array(
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => array('rgb' => '2296BF')
+		)
+	  ); 
+
+	$bgColor1 = array(
+		'fill' => array(
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => array('rgb' => '4AD100')
+		)
+	  );   
+
+	$bgColorR = array(
+		'fill' => array(
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => array('rgb' => 'E94848')
+		)
+	  ); 
+
+	$bgColorG = array(
+		'fill' => array(
+                'fillType' => Fill::FILL_SOLID,
+                'startColor' => array('rgb' => '4AD100')
+		)
+	  ); 
+	  
+	$BtStyle = [
+    'borders' => [
+        'top' => [
+            'borderStyle' => Border::BORDER_THIN,
+        ],
+    ],
+];
+
+	$BiStyle = [
+    'borders' => [
+        'inside' => [
+            'borderStyle' => Border::BORDER_THIN,
+        ],
+    ],
+];
+
+	$BStyle = [
+      'borders' => [
+        'outline' => [
+            'borderStyle' => Border::BORDER_THIN,
+         ],
+       ],
+    ];
+	//======================= end of styling ===========================//
+	
+	//========================= Main Sheet ==============================//
+	
+	$spreadsheet->setActiveSheetIndex(0);
+	$spreadsheet->getActiveSheet()->setTitle('Visist Summaries Report');
+
+	
+	$objDrawing = new Drawing();
+	$objDrawing->setName('pso');
+	$objDrawing->setDescription('pso_logo');
+	$objDrawing->setPath('logo_pso.jpg');
+	$objDrawing->setCoordinates('A1'); 
+	
+	//setOffsetX works properly
+	$objDrawing->setOffsetX(5); 
+	$objDrawing->setOffsetY(5);                
+	//set width, height
+	$objDrawing->setWidth(150); 
+	$objDrawing->setHeight(70); 
+	$objDrawing->setWorksheet($spreadsheet->getActiveSheet());
+
+	$spreadsheet->getActiveSheet()->mergeCells('B1:E1');
+	$spreadsheet->getActiveSheet()->getCell('B1')->setValue('SAY NO TO CORRUPTION');
+	$spreadsheet->getActiveSheet()->getStyle('B1')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+	$spreadsheet->getActiveSheet()->mergeCells('B3:E3');
+	$spreadsheet->getActiveSheet()->getCell('B3')->setValue('Visit Summaries Report');
+	$spreadsheet->getActiveSheet()->getStyle('B3')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+	$spreadsheet->getActiveSheet()->getStyle('B3')->applyFromArray($heading);
+	
+	$spreadsheet->getActiveSheet()->getColumnDimension('A')->setWidth(25);
+	$spreadsheet->getActiveSheet()->getColumnDimension('B')->setWidth(25);
+	$spreadsheet->getActiveSheet()->getColumnDimension('C')->setWidth(15);
+	$spreadsheet->getActiveSheet()->getColumnDimension('D')->setWidth(15);
+	$spreadsheet->getActiveSheet()->getColumnDimension('E')->setWidth(25);
+	$spreadsheet->getActiveSheet()->getColumnDimension('F')->setWidth(25);
+	$spreadsheet->getActiveSheet()->getColumnDimension('G')->setWidth(25);
+	$spreadsheet->getActiveSheet()->getColumnDimension('H')->setWidth(25);
+	$spreadsheet->getActiveSheet()->getColumnDimension('I')->setWidth(25);
+	$spreadsheet->getActiveSheet()->getColumnDimension('J')->setWidth(25);
+	$spreadsheet->getActiveSheet()->getColumnDimension('K')->setWidth(25);
+	$spreadsheet->getActiveSheet()->getColumnDimension('L')->setWidth(25);
+	
+	
+	
+	$rowcount = 6;
+	$rowcount0 = 6;
+	$new='';
+	$count=0;
+	$temp='';
+	$j=0;
+	$k=1;
+
+	
+	$db = "//172.16.28.29:1521/ORA11G";
+	if($conn = oci_connect('Inspection', 'DBadmin54321', $db)){
+	
+	}else{
+		$err = oci_error();
+		echo "Connection failed" . $err['text'];
+	}
+
+	$user_id=null; $from_date=null; $to_date=null; $division=null; $sales_area=null; $station=null;	$outlet_code=null;
+
+	if(isset($_SESSION['username_option1']) && $_SESSION['username_option1'] != null && $_SESSION['username_option1'] != "" && $_SESSION['username_option1'] != "Select" ) // if user filter is set
+	{
+		$user_id = $_SESSION['username_option1'];
+	}
+
+	if(isset($_SESSION['station_option1']) && $_SESSION['station_option1'] != null && $_SESSION['station_option1'] != "" && $_SESSION['station_option1'] != "Select" ) // if station filter is set
+	{
+		$station = $_SESSION['station_option1'];
+	}
+
+	if(isset($_SESSION['retail_code_option1'])  && $_SESSION['retail_code_option1'] != null && $_SESSION['retail_code_option1'] != "" && $_SESSION['retail_code_option1'] != "Select" ) // if outlet_code filter is set
+	{
+		$outlet_code = $_SESSION['retail_code_option1'];
+	}
+
+	if(isset($_SESSION['division_option1'])  && $_SESSION['division_option1'] != null && $_SESSION['division_option1'] != "" && $_SESSION['division_option1'] != "Select" ) // if division filter is set
+	{
+		$division = $_SESSION['division_option1'];
+	}
+
+	if(isset($_SESSION['sales_area_option1'])  && $_SESSION['sales_area_option1'] != null && $_SESSION['sales_area_option1'] != "" && $_SESSION['sales_area_option1'] != "Select" ) // if sales_area filter is set
+	{
+		$sales_area = $_SESSION['sales_area_option1'];
+	}
+
+	if(isset($_SESSION['fromDate'])  && $_SESSION['fromDate'] != null && $_SESSION['fromDate'] != "" ) // if sales_area filter is set
+	{
+		$from_date = $_SESSION['fromDate'];
+	}
+
+	if(isset($_SESSION['toDate'])  && $_SESSION['toDate'] != null && $_SESSION['toDate'] != "" ) // if sales_area filter is set
+	{
+		$to_date = $_SESSION['toDate'];
+	}
+
+	$query = "select insp.inspection_id,st.name from inspections insp, stations st where insp.is_deleted=0 and st.id = insp.stationid";
+
+	$username = "";
+	// if inspections are to be fetched for a spacific user
+	if(isset($user_id) && $user_id != null){
+		$query = $query." and insp.inspectedby = '$user_id' ";
+		
+		$query1 = "select full_name from users where id = '$user_id'";
+		$sql = oci_parse($conn, $query1);
+		$res = oci_execute($sql);
+		$row = oci_fetch_row($sql);
+		$username = $row[0];
+	}
+
+	$station_name = "";
+	// if inspections are to be fetched for a spacific station
+	if(isset($station) && $station != null){
+		$query = $query." and insp.stationid = $station ";
+		$query1 = "select name from stations where id = $station";
+		$sql = oci_parse($conn, $query1);
+		$res = oci_execute($sql);
+		$row = oci_fetch_row($sql);
+		$station_name = $row[0];
+	}
+
+	$completeDate = "";
+	// if inspections are to be fetched for a spacific date range
+	if(isset($from_date) && $from_date != null && isset($to_date) && $to_date != null){
+		// dates format conversion
+		$newFromDate = date('d-M-Y',strtotime($from_date));
+		$newToDate = date('d-M-Y', strtotime($to_date));
+		$query = $query." and insp.inspection_date between '$newFromDate' and '$newToDate'";
+		$completeDate = "From ".$from_date." To ".$to_date;
+	}
+		
+	//if retails code of station is set
+	if(isset($outlet_code) && $outlet_code != null){
+		$query = $query." and insp.stationid IN (select id from stations where outlet_code = '$outlet_code' ) ";
+	}
+
+	$salesarea_name = ""; 
+	//if sales area filter is set
+	if(isset($sales_area) && $sales_area != null){
+		$query = $query." and insp.stationid IN (select station_id from salesarea_station where salesarea_id = $sales_area ) ";
+		$query1 = "select name from sales_areas where id = $sales_area";
+		$sql = oci_parse($conn, $query1);
+		$res = oci_execute($sql);
+		$row = oci_fetch_row($sql);
+		$salesarea_name = $row[0];
+	}
+
+	$division_name = "";
+	//if division filter is set
+	if(isset($division) && $division != null){
+		$query = $query." and insp.stationid IN (select station_id from salesarea_station where salesarea_id IN 
+							(
+							select id from sales_areas where division_id = $division 
+							) 
+						) ";
+		$query1 = "select name from divisions where id = $division";
+		$sql = oci_parse($conn, $query1);
+		$res = oci_execute($sql);
+		$row = oci_fetch_row($sql);
+		$division_name = $row[0];
+	}
+	$query = $query. "order by insp.inspection_date,insp.inspectiontime desc";
+	$sql = oci_parse($conn, $query);
+	$res = oci_execute($sql);
+	
+	
+	
+	
+	// inspections table setup
+	$spreadsheet->getActiveSheet()->SetCellValue('A'.$rowcount,'Date');
+	$spreadsheet->getActiveSheet()->SetCellValue('B'.$rowcount,$completeDate);
+	$rowcount++;
+	
+	$spreadsheet->getActiveSheet()->SetCellValue('A'.$rowcount,'Retail Outlet Code');
+	$spreadsheet->getActiveSheet()->SetCellValue('B'.$rowcount,$outlet_code);
+	$rowcount++;
+	
+	$spreadsheet->getActiveSheet()->SetCellValue('A'.$rowcount,'Retail Outlet Name');
+	$spreadsheet->getActiveSheet()->SetCellValue('B'.$rowcount,$station_name);
+	$rowcount++;
+	
+	$spreadsheet->getActiveSheet()->SetCellValue('A'.$rowcount,'Division');
+	$spreadsheet->getActiveSheet()->SetCellValue('B'.$rowcount,$division_name);
+	$rowcount++;
+	
+	$spreadsheet->getActiveSheet()->SetCellValue('A'.$rowcount,'Sales Area');
+	$spreadsheet->getActiveSheet()->SetCellValue('B'.$rowcount,$salesarea_name);
+	$rowcount++;
+	
+	$spreadsheet->getActiveSheet()->SetCellValue('A'.$rowcount,'Name');
+	$spreadsheet->getActiveSheet()->SetCellValue('B'.$rowcount,$username);
+	$rowcount++;
+	
+	$inspecCell = $rowcount;
+	$spreadsheet->getActiveSheet()->SetCellValue('A'.$rowcount,'No. of Inspections');
+	
+	$spreadsheet->getActiveSheet()->getStyle('A'.$rowcount0)->applyFromArray($BStyle);
+	$spreadsheet->getActiveSheet()->getStyle('A'.$rowcount0.':B'.$rowcount)->applyFromArray($BStyle);	
+	$spreadsheet->getActiveSheet()->getStyle('A'.$rowcount0.':B'.$rowcount)->applyFromArray($BiStyle);
+
+	$rowcount = $rowcount+2;
+	$rowcount1 = $rowcount;
+
+	$spreadsheet->getActiveSheet()->getStyle('A'.$rowcount.':F'.$rowcount)->applyFromArray($styleArray1);
+	$spreadsheet->getActiveSheet()->getStyle('A'.$rowcount.':F'.$rowcount)->applyFromArray($bgColor);
+	
+	$spreadsheet->getActiveSheet()->getStyle('A'.$rowcount.':F'.$rowcount)->applyFromArray($BStyle);
+	$spreadsheet->getActiveSheet()->getStyle('A'.$rowcount.':F'.$rowcount)->applyFromArray($BiStyle);
+
+	$spreadsheet->getActiveSheet()->SetCellValue('A'.$rowcount,'Station Name');
+	$spreadsheet->getActiveSheet()->SetCellValue('B'.$rowcount,'Dealer Code');
+	$spreadsheet->getActiveSheet()->SetCellValue('C'.$rowcount,'Division');
+	$spreadsheet->getActiveSheet()->SetCellValue('D'.$rowcount,'Sales Area');
+	$spreadsheet->getActiveSheet()->SetCellValue('E'.$rowcount,'Username');
+	$spreadsheet->getActiveSheet()->SetCellValue('F'.$rowcount,'Date&Time');
+	$rowcount++;
+	
+	
+	
+	//==============================
+	
+	while($row = oci_fetch_row($sql)){
+		
+		$inspectionDetails = "select st.name,st.outlet_code,div.name,sale.name,usr.full_name,insp.inspection_date,insp.inspectiontime
+		FROM inspections insp, stations st, divisions div, sales_areas sale, users usr, salesarea_station sale_st
+		WHERE insp.stationid = st.id AND sale_st.station_id = st.id AND sale.id = sale_st.salesarea_id
+			AND sale.division_id = div.id AND usr.id = insp.inspectedby AND insp.inspection_id = $row[0]";
+		
+		//if division filter is set
+		if(isset($division) && $division != null){
+		$inspectionDetails = $inspectionDetails." and div.id = $division ";
+		}
+		
+		//if sales area filter is set
+		if(isset($sales_area) && $sales_area != null){
+			$inspectionDetails = $inspectionDetails." and sale.id = $sales_area ";
+		}
+			
+		$sqlInspectionDetails = oci_parse($conn, $inspectionDetails);
+		$resInspectionDetails = oci_execute($sqlInspectionDetails);
+		while($row2 = oci_fetch_row($sqlInspectionDetails)){
+		
+			$spreadsheet->getActiveSheet()->SetCellValue('A'.$rowcount,$row2[0]);
+			$spreadsheet->getActiveSheet()->SetCellValue('B'.$rowcount,$row2[1]);
+			$spreadsheet->getActiveSheet()->SetCellValue('C'.$rowcount,$row2[2]);
+			$spreadsheet->getActiveSheet()->SetCellValue('D'.$rowcount,$row2[3]);
+			$spreadsheet->getActiveSheet()->SetCellValue('E'.$rowcount,$row2[4]);
+			$spreadsheet->getActiveSheet()->SetCellValue('F'.$rowcount,date("d-m-Y", strtotime($row2[5]))." ".$row2[6]);
+			
+			$spreadsheet->getActiveSheet()->getStyle('A'.$rowcount.':F'.$rowcount)->applyFromArray($BStyle);
+			$spreadsheet->getActiveSheet()->getStyle('A'.$rowcount.':F'.$rowcount)->applyFromArray($BiStyle);
+			
+			$rowcount++;
+		}
+	}	
+	
+	$totalInspections = oci_num_rows($sql);
+	$spreadsheet->getActiveSheet()->SetCellValue('B'.$inspecCell,$totalInspections);
+	
+	header('Content-Type: application/octet-stream');
+	header("Content-Disposition: attachment; filename=VisitSummariesReport.xls");
+	header("Pragma: no-cache");
+	header("Expires: 0");
+
+	$objWriter = \PhpOffice\PhpSpreadsheet\IOFactory::createWriter($spreadsheet, 'Xls'); 
+	$objWriter->save('php://output'); 
+	
+}
+?>

@@ -1,0 +1,5 @@
+select insp.inspection_id,st.name from inspections insp, stations st where insp.is_deleted=0  and st.id = insp.stationid and insp.stationid in (select distinct station_id from user_station where is_deleted=0)  and insp.stationid = 14  and insp.inspection_date between '01-Feb-2019' and '21-Feb-2019' and insp.stationid IN (select id from stations where outlet_code = '101709' )  and insp.stationid IN (select station_id from salesarea_station where salesarea_id = 1 )  and insp.stationid IN (select station_id from salesarea_station where salesarea_id IN 
+	                    (
+						select id from sales_areas where division_id = 1 
+						) 
+					)  order by insp.inspection_date desc

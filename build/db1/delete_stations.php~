@@ -1,0 +1,17 @@
+<?php
+    require_once __DIR__ . '/db_connect.php';
+    $db = new DB_CONNECT();
+ 
+    $id=$_POST['id'];
+	
+    $sql = "update stations set is_deleted=1 where id='$id'";
+    $res = pg_query($sql) or die ($sql);
+	
+    if($res){
+        echo "Success";
+    }
+	else{
+        echo "Failed";
+    }
+
+?>

@@ -1,0 +1,1 @@
+SELECT sum(quantity) FROM purchase_f WHERE dealer_code='111092' AND created_date BETWEEN TO_DATE('09-JAN-18','dd-MM-YY') AND TO_DATE('16-JAN-19','dd-MM-YY') AND product='HSD' AND is_used=1

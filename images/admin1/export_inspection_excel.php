@@ -1,0 +1,643 @@
+<?php
+require_once(dirname(__FILE__).'/header/header_session.php');
+
+require_once 'PHPExcel.php';
+require_once 'PHPExcel/IOFactory.php';
+$objPHPExcel = new PHPExcel();
+
+$db = "(DESCRIPTION=(ADDRESS_LIST = (ADDRESS = (PROTOCOL = TCP)(HOST = 172.16.4.197)(PORT = 1521)))(CONNECT_DATA=(SID=ORA11G)))" ;
+
+
+if($conn = oci_connect('Inspection', 'DBadmin54321', $db))
+{
+        //echo "Successfully connected to Oracle<br>";
+}else{
+	$err = OCIError();
+	echo "Connection failed" . $err[text];
+}
+
+$inspection_id=$_SESSION['inspection_id'];
+$station=$_SESSION['station'];
+$outlet_code=$_SESSION['outlet_code'];
+$division=$_SESSION['division'];
+$sales_area=$_SESSION['sales_area'];
+$date=$_SESSION['date'];
+$time=$_SESSION['time'];
+$station_type=$_SESSION['station_type'];
+$outlet_category=$_SESSION['outlet_category'];
+
+$main_date = date('d-m-Y', strtotime($date));
+
+$hse_questions = '';
+$fc_questions = '';
+
+$sql = oci_parse($conn, "select tank_id,tank_reading,creation_date,flush,remarks,remarks_date from tanksreadings where inspection_id=$inspection_id");
+$res = oci_execute($sql);
+
+$sqln = oci_parse($conn, "select nozzle_id,nozzle_reading,creation_date,defected,reset,special_remarks,special_reading from nozzlesreadings where inspection_id=$inspection_id");
+$resn = oci_execute($sqln);
+
+$sql1 = oci_parse($conn, "select purpose,comments from inspections where inspection_id=$inspection_id");
+$res1 = oci_execute($sql1);
+$row1 = oci_fetch_row($sql1);
+
+$sqlhserating = oci_parse($conn, "select hse_rating,hse_questions from inspections where inspection_id=$inspection_id");
+$reshserating = oci_execute($sqlhserating);
+$rowhserating = oci_fetch_row($sqlhserating);
+if($rowhserating[0]==''){
+	$rowhserating[0]=0;
+}
+
+$hse_questions = $rowhserating[1];
+
+$sqlfcrating = oci_parse($conn, "select forecourt_rating,forecourt_questions from inspections where inspection_id=$inspection_id");
+$resfcrating = oci_execute($sqlfcrating);
+$rowfcrating = oci_fetch_row($sqlfcrating);
+if($rowfcrating[0]==''){
+	$rowfcrating[0]=0;
+}
+
+$fc_questions = $rowfcrating[1];
+
+$sqlhsesurvey = oci_parse($conn, "select survey_result from hsedata where inspection_id=$inspection_id");
+$reshsesurvey = oci_execute($sqlhsesurvey);
+$rowhsesurvey = oci_fetch_row($sqlhsesurvey);
+
+$sqlfcsurvey = oci_parse($conn, "select survey_result from forecourtdata where inspection_id=$inspection_id");
+$resfcsurvey = oci_execute($sqlfcsurvey);
+$rowfcsurvey = oci_fetch_row($sqlfcsurvey);
+
+$query = oci_parse($conn, "select distinct image_name from images where inspection_id = '$inspection_id'");
+$result = oci_execute($query);
+
+$sqlcalculation = oci_parse($conn, "select * from calculation where inspection_id = '$inspection_id'");
+$resultcalculation = oci_execute($sqlcalculation);
+
+$bot_training = oci_parse($conn, "select wow_training from inspections where inspection_id = '$inspection_id'");
+$result_bot = oci_execute($bot_training);
+$row_bot = oci_fetch_row($bot_training);
+
+$username = oci_parse($conn, "select inspectedby from inspections where inspection_id = $inspection_id");
+$resusername = oci_execute($username);
+$rowusername = oci_fetch_row($username);
+
+if(is_numeric($rowusername[0])){
+$fullname = oci_parse($conn, "select full_name from users where id='$rowusername[0]' and is_deleted=0 and deactivate_status=0");
+$resfullname = oci_execute($fullname);
+$rowfullname = oci_fetch_row($fullname);
+}
+else{
+$fullname = oci_parse($conn, "select full_name from users where user_name='$rowusername[0]' and is_deleted=0 and deactivate_status=0");
+$resfullname = oci_execute($fullname);
+$rowfullname = oci_fetch_row($fullname);
+}
+
+$trainingCheck = ""; 
+if($row_bot[0]==1){ 
+$trainingCheck = 'Yes'; } else{ 
+$trainingCheck = 'No'; }
+
+function getColumnLetter( $number ){
+    $prefix = '';
+    $suffix = '';
+    $prefNum = intval( $number/26 );
+    if( $number > 25 ){
+        $prefix = getColumnLetter( $prefNum - 1 );
+    }
+    $suffix = chr( fmod( $number, 26 )+65 );
+    return $prefix.$suffix;
+}
+///////////////////// Styling ///////////////////////
+
+$heading = array(
+	'font'  => array(
+		'bold'  => true,
+		//'color' => array('rgb' => 'FF0000'),
+		'size'  => 10,
+		'name'  => 'Arial'
+	),
+  );
+
+$styleArray = array(
+	'font'  => array(
+		'bold'  => true
+	)
+  );
+  
+$styleArray1 = array(
+	'font'  => array(
+		'bold'  => true,
+		'color' => array('rgb' => 'FFFFFF')
+	)
+  );  
+   
+$bgColor = array(
+	'fill' => array(
+            'type' => PHPExcel_Style_Fill::FILL_SOLID,
+            'color' => array('rgb' => '2296BF')
+	)
+  ); 
+
+$bgColor1 = array(
+	'fill' => array(
+            'type' => PHPExcel_Style_Fill::FILL_SOLID,
+            'color' => array('rgb' => '4AD100')
+	)
+  );   
+
+$bgColorR = array(
+	'fill' => array(
+            'type' => PHPExcel_Style_Fill::FILL_SOLID,
+            'color' => array('rgb' => 'E94848')
+	)
+  ); 
+
+$bgColorG = array(
+	'fill' => array(
+            'type' => PHPExcel_Style_Fill::FILL_SOLID,
+            'color' => array('rgb' => '4AD100')
+	)
+  ); 
+  
+$BtStyle = array(
+  'borders' => array(
+	'top' => array(
+	  'style' => PHPExcel_Style_Border::BORDER_THIN
+	)
+  )
+);
+
+$BiStyle = array(
+  'borders' => array(
+	'inside' => array(
+	  'style' => PHPExcel_Style_Border::BORDER_THIN
+	)
+  )
+);
+
+$BStyle = array(
+  'borders' => array(
+	'outline' => array(
+	  'style' => PHPExcel_Style_Border::BORDER_THIN
+	)
+  )
+);
+
+
+
+///////////////////////// Main Sheet ////////////////////////
+$objPHPExcel->setActiveSheetIndex(0);
+$objPHPExcel->getActiveSheet()->setTitle('Inspections');
+
+$objDrawing = new PHPExcel_Worksheet_Drawing();
+$objDrawing->setName('pso');
+$objDrawing->setDescription('pso_logo');
+$objDrawing->setPath('logo.png');
+$objDrawing->setCoordinates('A1');                      
+//setOffsetX works properly
+$objDrawing->setOffsetX(5); 
+$objDrawing->setOffsetY(5);                
+//set width, height
+$objDrawing->setWidth(150); 
+$objDrawing->setHeight(70); 
+$objDrawing->setWorksheet($objPHPExcel->getActiveSheet());
+
+$objPHPExcel->getActiveSheet()->mergeCells('B1:E1');
+$objPHPExcel->getActiveSheet()->getCell('B1')->setValue('SAY NO TO CORRUPTION');
+$objPHPExcel->getActiveSheet()->getStyle('B1')->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
+$objPHPExcel->getActiveSheet()->mergeCells('B3:E3');
+$objPHPExcel->getActiveSheet()->getCell('B3')->setValue('INSPECTION REPORT');
+$objPHPExcel->getActiveSheet()->getStyle('B3')->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER);
+$objPHPExcel->getActiveSheet()->getStyle('B3')->applyFromArray($heading);
+
+$objPHPExcel->getActiveSheet()->getColumnDimension('A')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('B')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('C')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('D')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('E')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('F')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('G')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('H')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('I')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('J')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('K')->setWidth(25);
+$objPHPExcel->getActiveSheet()->getColumnDimension('L')->setWidth(25);
+
+$rowcount = 6;
+$rowcount0 = 6;
+$new='';
+$count=0;
+$temp='';
+$j=0;
+$k=1;
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Outlet Code: '.$outlet_code);
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Station Name: '.$station);
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Date: '.$main_date.' '.$time);
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Sales Officer: '.$rowfullname[0]);
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Division: '.$division);
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Sales Area: '.$sales_area);
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Station Type: '.$station_type);
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Outlet Category: '.$outlet_category);
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount0)->applyFromArray($BStyle);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount0.':B'.$rowcount)->applyFromArray($BStyle);	
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount0.':B'.$rowcount)->applyFromArray($BiStyle);
+
+$rowcount = $rowcount+2;
+$rowcount1 = $rowcount;
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount.':E'.$rowcount)->applyFromArray($styleArray1);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount.':E'.$rowcount)->applyFromArray($bgColor);
+
+$hse_score = number_format(($rowhserating[0]/$hse_questions)*(100), 2, '.', ',');
+$forecourt_score = number_format(($rowfcrating[0]/$fc_questions)*(100), 2, '.', ',');
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Survey Name');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Maximum');
+$objPHPExcel->getActiveSheet()->SetCellValue('C'.$rowcount,'Score');
+$objPHPExcel->getActiveSheet()->SetCellValue('D'.$rowcount,'%');
+$objPHPExcel->getActiveSheet()->SetCellValue('E'.$rowcount,'Survey Rating');
+
+$rowcount++;
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'HSE Survey');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'13');
+$objPHPExcel->getActiveSheet()->SetCellValue('C'.$rowcount,$rowhserating[0]. '/'.$hse_questions);
+$objPHPExcel->getActiveSheet()->SetCellValue('D'.$rowcount,$hse_score.'%');
+$objPHPExcel->getActiveSheet()->SetCellValue('E'.$rowcount,$rowhsesurvey[0]);
+
+$rowcount++;
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Forecourt Survey');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'14');
+$objPHPExcel->getActiveSheet()->SetCellValue('C'.$rowcount,$rowfcrating[0]. '/'.$fc_questions);
+$objPHPExcel->getActiveSheet()->SetCellValue('D'.$rowcount,$forecourt_score.'%');
+$objPHPExcel->getActiveSheet()->SetCellValue('E'.$rowcount,$rowfcsurvey[0]);
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount1)->applyFromArray($BStyle);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount1.':E'.$rowcount)->applyFromArray($BStyle);	
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount1.':E'.$rowcount)->applyFromArray($BiStyle);	
+
+
+$rowcount=$rowcount+2;
+$rowcount_comments=$rowcount;
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'COMMENTS');
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_comments.':B'.$rowcount)->applyFromArray($styleArray1);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_comments.':B'.$rowcount)->applyFromArray($bgColor);
+$rowcount++;
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount)->applyFromArray($styleArray);
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Purpose');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,$row1[0]);
+$rowcount++;
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount)->applyFromArray($styleArray);
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Comment');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,$row1[1]);
+$rowcount++;
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount)->applyFromArray($styleArray);
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Attachment');
+
+$offsetx=5;
+$offsety=5;
+while($row = oci_fetch_array($query))
+{
+
+	$objDrawing1 = new PHPExcel_Worksheet_Drawing();
+	$objDrawing1->setName('pso');
+	$objDrawing1->setPath($row['IMAGE_NAME']);
+	if($objDrawing1->setPath($row['IMAGE_NAME'])!=''){
+	$objDrawing1->setCoordinates('B'.$rowcount);                      
+	
+	$objDrawing1->setOffsetX($offsetx); 
+	$objDrawing1->setOffsetY($offsety);                
+	
+	$offsetx=$offsetx+35;
+	$objDrawing1->setWidth(60); 
+	$objDrawing1->setHeight(15); 
+	$objDrawing1->setWorksheet($objPHPExcel->getActiveSheet());
+	
+	}	
+}
+$rowcount++;
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount)->applyFromArray($styleArray);
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Checked various aspects of wow training');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,$trainingCheck);
+
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_comments)->applyFromArray($BStyle);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_comments.':B'.$rowcount)->applyFromArray($BStyle);	
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_comments.':B'.$rowcount)->applyFromArray($BiStyle);	
+
+
+$rowcount=$rowcount+2;
+$rowcount_tank=$rowcount;
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Tank Reading');
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_tank.':I'.$rowcount)->applyFromArray($styleArray1);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_tank.':I'.$rowcount)->applyFromArray($bgColor);
+$rowcount++;
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_tank.':I'.$rowcount)->applyFromArray($styleArray);
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Date');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Product');
+$objPHPExcel->getActiveSheet()->SetCellValue('C'.$rowcount,'Tank Name');
+$objPHPExcel->getActiveSheet()->SetCellValue('D'.$rowcount,'Current Reading');
+$objPHPExcel->getActiveSheet()->SetCellValue('E'.$rowcount,'Previous Reading');
+$objPHPExcel->getActiveSheet()->SetCellValue('F'.$rowcount,'Opening Balance');
+$objPHPExcel->getActiveSheet()->SetCellValue('G'.$rowcount,'Tank Maximum Reading');
+$objPHPExcel->getActiveSheet()->SetCellValue('H'.$rowcount,'Tank Flush');
+$objPHPExcel->getActiveSheet()->SetCellValue('I'.$rowcount,'Flush Comment');
+
+while($row = oci_fetch_row($sql))
+{
+	$sql2 = oci_parse($conn, "select * from tanks where id = $row[0]");
+	$res2 = oci_execute($sql2);
+	$row2 = oci_fetch_row($sql2);
+	
+	$sql3 = oci_parse($conn, "select name from products where id = $row2[7]");
+	$res3 = oci_execute($sql3);
+	$row3 = oci_fetch_row($sql3);
+	
+	$sqltankprevious = oci_parse($conn, "select tank_reading from (select tank_reading from tanksreadings where inspection_id<$inspection_id and tank_id=$row[0] order by id desc) where ROWNUM=1");
+	$restankprevious = oci_execute($sqltankprevious);
+	$rowtankprevious = oci_fetch_row($sqltankprevious);
+	
+	$rowcount++;
+	
+	$token = strtok($row[2], " ");
+	$date = $token;
+	$date1 = date('d-m-Y', strtotime($date));
+	
+	$flushtext = '';
+	
+	if($row[3]==1){ 
+		$flushtext = 'Yes ('.date('m-d-Y', strtotime($row[5])).')'; } else{ 
+		$flushtext = ''; } 
+		
+	
+	$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,$date1);
+	$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,$row3[0]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('C'.$rowcount,$row2[1]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('D'.$rowcount,$row[1]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('E'.$rowcount,$rowtankprevious[0]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('F'.$rowcount,$row2[4]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('G'.$rowcount,$row2[5]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('H'.$rowcount,$flushtext);
+	$objPHPExcel->getActiveSheet()->SetCellValue('I'.$rowcount,$row[4]);
+	
+}
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_tank)->applyFromArray($BStyle);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_tank.':I'.$rowcount)->applyFromArray($BStyle);	
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_tank.':I'.$rowcount)->applyFromArray($BiStyle);	
+
+
+$rowcount=$rowcount+2;
+$rowcount_nozzle=$rowcount;
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Nozzle Reading');
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_nozzle.':L'.$rowcount)->applyFromArray($styleArray1);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_nozzle.':L'.$rowcount)->applyFromArray($bgColor);
+$rowcount++;
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_nozzle.':L'.$rowcount)->applyFromArray($styleArray);
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'Date');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Nozzle Number');
+$objPHPExcel->getActiveSheet()->SetCellValue('C'.$rowcount,'Nozzle Product');
+$objPHPExcel->getActiveSheet()->SetCellValue('D'.$rowcount,'Tank Name');
+$objPHPExcel->getActiveSheet()->SetCellValue('E'.$rowcount,'Nozzle Name');
+$objPHPExcel->getActiveSheet()->SetCellValue('F'.$rowcount,'Nozzle Current Reading');
+$objPHPExcel->getActiveSheet()->SetCellValue('G'.$rowcount,'Nozzle Previous Reading');
+$objPHPExcel->getActiveSheet()->SetCellValue('H'.$rowcount,'Opening Balance');
+$objPHPExcel->getActiveSheet()->SetCellValue('I'.$rowcount,'Nozzle Maximum Reading');
+$objPHPExcel->getActiveSheet()->SetCellValue('J'.$rowcount,'Nozzle Defected');
+$objPHPExcel->getActiveSheet()->SetCellValue('K'.$rowcount,'Special Reading Reset');
+$objPHPExcel->getActiveSheet()->SetCellValue('L'.$rowcount,'Comments Reset');
+
+while($rown = oci_fetch_row($sqln))
+{
+	$sql2n = oci_parse($conn, "select * from nozzles where id = $rown[0]");
+	$res2n = oci_execute($sql2n);
+	$row2n = oci_fetch_row($sql2n);
+	
+	$sql3n = oci_parse($conn, "select name from products where id = $row2n[7]");
+	$res3n = oci_execute($sql3n);
+	$row3n = oci_fetch_row($sql3n);
+	
+	$sql4n = oci_parse($conn, "select name from tanks where id = $row2n[2]");
+	$res4n = oci_execute($sql4n);
+	$row4n = oci_fetch_row($sql4n);
+	
+	$sqlnozzleprevious = oci_parse($conn, "select nozzle_reading from (select nozzle_reading from nozzlesreadings where inspection_id<$inspection_id and nozzle_id=$rown[0] order by id desc) where ROWNUM=1");
+	$resnozzleprevious = oci_execute($sqlnozzleprevious);
+	$rownozzleprevious = oci_fetch_row($sqlnozzleprevious);
+	
+	$rowcount++;
+	
+	$token = strtok($rown[2], " ");
+	$date = $token;
+	$date1 = date('d-m-Y', strtotime($date));
+	
+	$var_defected = '';	
+	
+	if($rown[3]=='1'){ 
+		$var_defected = 'Defected'; } else {
+		$var_defected = '';
+	}
+	
+	$resettext = '';		
+	if($rown[4]==1){ 
+		$resettext = $rown[6]; } else{ 
+		$resettext = '0'; }
+	
+	$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,$date1);
+	$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,$row2n[12]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('C'.$rowcount,$row3n[0]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('D'.$rowcount,$row4n[0]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('E'.$rowcount,$row2n[1]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('F'.$rowcount,$rown[1]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('G'.$rowcount,$rownozzleprevious[0]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('H'.$rowcount,$row2n[4]);
+	$objPHPExcel->getActiveSheet()->SetCellValue('I'.$rowcount,$row2n[5]);	
+	$objPHPExcel->getActiveSheet()->SetCellValue('J'.$rowcount,$var_defected);
+	$objPHPExcel->getActiveSheet()->SetCellValue('K'.$rowcount,$resettext);
+	$objPHPExcel->getActiveSheet()->SetCellValue('L'.$rowcount,$rown[5]);
+	
+}
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_nozzle)->applyFromArray($BStyle);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_nozzle.':L'.$rowcount)->applyFromArray($BStyle);	
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_nozzle.':L'.$rowcount)->applyFromArray($BiStyle);	
+
+
+$rowcount=$rowcount+2;
+$rowcount_stock=$rowcount;
+
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Item Description');
+$colcount=2;
+while($rowcalculation = oci_fetch_row($sqlcalculation)){ 
+	$column=getColumnLetter($colcount);					
+	$sql_products = oci_parse($conn, "select name from products where id = $rowcalculation[2]");
+	$res_products = oci_execute($sql_products);
+	while($row_products = oci_fetch_row($sql_products)){
+		//echo '<th>'.$row_products[0].'</th>';
+		$objPHPExcel->getActiveSheet()->SetCellValue($column.$rowcount,$row_products[0]);
+		$colcount++;
+	}
+}
+$colcount--;
+$column=getColumnLetter($colcount);
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'STOCK VARIATION');
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_stock.':'.$column.$rowcount)->applyFromArray($styleArray1);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_stock.':'.$column.$rowcount)->applyFromArray($bgColor);
+$rowcount++;
+
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_stock.':K'.$rowcount)->applyFromArray($styleArray);
+
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'A');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Previous Physical Stock (Total of all tanks)');
+
+$sql_products = oci_parse($conn, "select product_id from calculation where inspection_id = '$inspection_id'");
+$result_products = oci_execute($sql_products);
+$colcount1=2;
+while($rowproducts = oci_fetch_row($sql_products)){ 
+	$col_a = oci_parse($conn, "select col_a from calculation where product_id = $rowproducts[0] and inspection_id=$inspection_id");
+	$res_col_a = oci_execute($col_a);
+	$row_col_a = oci_fetch_row($col_a);   
+	$column1=getColumnLetter($colcount1);
+	$objPHPExcel->getActiveSheet()->SetCellValue($column1.$rowcount,$row_col_a[0]); 
+	$colcount1++;
+}
+/////////////////////////////////////////////////////////////////////////
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'B');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Purchase as per PSO Invoice (SAP) between two inspections');
+
+$sql_products = oci_parse($conn, "select product_id from calculation where inspection_id = '$inspection_id'");
+$result_products = oci_execute($sql_products);
+$colcount1=2;
+while($rowproducts = oci_fetch_row($sql_products)){ 
+	$col_b = oci_parse($conn, "select col_b from calculation where product_id = $rowproducts[0] and inspection_id=$inspection_id");
+					$res_col_b = oci_execute($col_b);
+					$row_col_b = oci_fetch_row($col_b); 
+	$column1=getColumnLetter($colcount1);					
+	$objPHPExcel->getActiveSheet()->SetCellValue($column1.$rowcount,$row_col_b[0]); 
+	$colcount1++;
+}
+
+/////////////////////////////////////////////////////////////////////////
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'C=A+B');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'A+B Available for Sale');
+
+$sql_products = oci_parse($conn, "select product_id from calculation where inspection_id = '$inspection_id'");
+$result_products = oci_execute($sql_products);
+$colcount1=2;
+while($rowproducts = oci_fetch_row($sql_products)){ 
+	$col_c = oci_parse($conn, "select col_c from calculation where product_id = $rowproducts[0] and inspection_id=$inspection_id");
+					$res_col_c = oci_execute($col_c);
+					$row_col_c = oci_fetch_row($col_c); 
+	$column1=getColumnLetter($colcount1);					
+	$objPHPExcel->getActiveSheet()->SetCellValue($column1.$rowcount,$row_col_c[0]); 
+	$colcount1++;
+}
+
+/////////////////////////////////////////////////////////////////////////
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'D');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Sales as per meter reading (Nozzle sales)');
+
+$sql_products = oci_parse($conn, "select product_id from calculation where inspection_id = '$inspection_id'");
+$result_products = oci_execute($sql_products);
+$colcount1=2;
+while($rowproducts = oci_fetch_row($sql_products)){ 
+	$col_d = oci_parse($conn, "select col_d from calculation where product_id = $rowproducts[0] and inspection_id=$inspection_id");
+					$res_col_d = oci_execute($col_d);
+					$row_col_d = oci_fetch_row($col_d); 
+	$column1=getColumnLetter($colcount1);					
+	$objPHPExcel->getActiveSheet()->SetCellValue($column1.$rowcount,$row_col_d[0]); 
+	$colcount1++;
+}
+
+/////////////////////////////////////////////////////////////////////////
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'E=C-D');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'C-D Book Stock');
+
+$sql_products = oci_parse($conn, "select product_id from calculation where inspection_id = '$inspection_id'");
+$result_products = oci_execute($sql_products);
+$colcount1=2;
+while($rowproducts = oci_fetch_row($sql_products)){ 
+	$col_e = oci_parse($conn, "select col_e from calculation where product_id = $rowproducts[0] and inspection_id=$inspection_id");
+					$res_col_e = oci_execute($col_e);
+					$row_col_e = oci_fetch_row($col_e); 
+	$column1=getColumnLetter($colcount1);					
+	$objPHPExcel->getActiveSheet()->SetCellValue($column1.$rowcount,$row_col_e[0]); 
+	$colcount1++;
+}
+
+/////////////////////////////////////////////////////////////////////////
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'F');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'Current Physical Stock (Total of all tanks)');
+
+$sql_products = oci_parse($conn, "select product_id from calculation where inspection_id = '$inspection_id'");
+$result_products = oci_execute($sql_products);
+$colcount1=2;
+while($rowproducts = oci_fetch_row($sql_products)){ 
+	$col_f = oci_parse($conn, "select col_f from calculation where product_id = $rowproducts[0] and inspection_id=$inspection_id");
+					$res_col_f = oci_execute($col_f);
+					$row_col_f = oci_fetch_row($col_f); 
+	$column1=getColumnLetter($colcount1);					
+	$objPHPExcel->getActiveSheet()->SetCellValue($column1.$rowcount,$row_col_f[0]); 
+	$colcount1++;
+}
+
+/////////////////////////////////////////////////////////////////////////
+$rowcount++;
+$objPHPExcel->getActiveSheet()->SetCellValue('A'.$rowcount,'F-E');
+$objPHPExcel->getActiveSheet()->SetCellValue('B'.$rowcount,'F-E Gain / Loss');
+
+$sql_products = oci_parse($conn, "select product_id from calculation where inspection_id = '$inspection_id'");
+$result_products = oci_execute($sql_products);
+$colcount1=2;
+while($rowproducts = oci_fetch_row($sql_products)){ 
+	$col_result = oci_parse($conn, "select col_result from calculation where product_id = $rowproducts[0] and inspection_id=$inspection_id");
+					$res_col_result = oci_execute($col_result);
+					$row_col_result = oci_fetch_row($col_result); 
+	$column1=getColumnLetter($colcount1);
+	$objPHPExcel->getActiveSheet()->SetCellValue($column1.$rowcount,$row_col_result[0]);	
+	if($row_col_result[0]>=0){ 			
+		$objPHPExcel->getActiveSheet()->getStyle($column1.$rowcount)->applyFromArray($bgColorG); } else {
+		$objPHPExcel->getActiveSheet()->getStyle($column1.$rowcount)->applyFromArray($bgColorR); }
+	$colcount1++;
+}
+
+
+
+$column=getColumnLetter($colcount);	
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_stock)->applyFromArray($BStyle);
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_stock.':'.$column.$rowcount)->applyFromArray($BStyle);	
+$objPHPExcel->getActiveSheet()->getStyle('A'.$rowcount_stock.':'.$column.$rowcount)->applyFromArray($BiStyle);	
+
+
+
+ob_end_clean();
+ob_start();
+header('Content-Type: application/octet-stream');
+header("Content-Disposition: attachment; filename=inspection_report.xls");
+header("Pragma: no-cache");
+header("Expires: 0");
+
+$objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel5'); 
+$objWriter->save('php://output');
+?>

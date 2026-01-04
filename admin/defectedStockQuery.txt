@@ -1,0 +1,1 @@
+select i.inspection_id from stations s, inspections i, sales_areas sa, salesarea_station ss, divisions d where i.stationid = s.id and s.id = ss.station_id and ss.salesarea_id = sa.id and sa.division_id = d.id and i.is_deleted=0 and i.deactivate_status=0 and i.inspectedby = '8'  and d.id = '1' 
